@@ -35,7 +35,8 @@ button { font: 500 1rem Figtree, system-ui, sans-serif; color: inherit; cursor: 
 .petal path { transition: fill .9s; }
 @keyframes open { to { transform: scale(1); } }
 
-.swatches { position: absolute; left: clamp(1rem, 5vw, 5rem); bottom: 6svh; border: 0; padding: 0; display: grid; gap: .35rem; }
+.swatches { border: 0; padding: 0; display: grid; gap: .35rem; }
+.cover .swatches { position: absolute; left: clamp(1rem, 5vw, 5rem); bottom: 6svh; }
 .swatches legend { font: italic 1.35rem "Bodoni Moda", Didot, serif; margin-bottom: .5rem; }
 .swatches button { display: flex; align-items: center; gap: .7rem; min-height: 44px; padding: 0; background: none; border: 0; }
 .swatches i { width: 30px; height: 30px; border-radius: 50% 50% 50% 4px; background: var(--c); transition: transform .3s; }
@@ -52,6 +53,7 @@ button { font: 500 1rem Figtree, system-ui, sans-serif; color: inherit; cursor: 
 .studio { padding: clamp(4rem, 12vh, 8rem) clamp(1rem, 5vw, 5rem); }
 .studio h2 { font-size: clamp(2.4rem, 6vw, 4rem); }
 .studio p { margin: 1rem 0 1.8rem; max-width: 34rem; }
+.studio .swatches { display: flex; flex-wrap: wrap; gap: .35rem 2rem; margin-bottom: 1.2rem; }
 canvas { display: block; width: 100%; height: 65svh; background: #fffafc; border: 2px solid var(--ink); cursor: crosshair; touch-action: none; }
 .tools { display: flex; flex-wrap: wrap; gap: .8rem; margin-top: 1rem; }
 .tools button { min-height: 46px; padding: 0 1.3rem; border: 2px solid var(--ink); background: none; border-radius: 23px 23px 23px 4px; }
@@ -61,8 +63,9 @@ canvas { display: block; width: 100%; height: 65svh; background: #fffafc; border
   .cover h1 { top: 4svh; }
   .cover h1 span { font-size: 39vw; }
   #sketch { height: 70svh; min-height: 0; bottom: 92px; }
-  .swatches { inset: auto 0 14px; display: flex; justify-content: space-evenly; }
-  .swatches legend { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  .cover .swatches { inset: auto 0 14px; }
+  .swatches, .studio .swatches { display: flex; flex-wrap: nowrap; gap: 0; justify-content: space-evenly; }
+  .cover .swatches legend { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
   .swatches button { flex-direction: column; gap: .4rem; font-size: .9rem; min-width: 60px; }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -102,7 +105,8 @@ canvas { display: block; width: 100%; height: 65svh; background: #fffafc; border
 
   <section class="studio">
     <h2>Now you make something.</h2>
-    <p>Drag across the canvas to paint with flowers. They come in whichever fabric you picked for the gown.</p>
+    <p>Drag across the canvas to paint with flowers. Swap colours whenever you like, and the gown will change to match.</p>
+    <fieldset class="swatches"><legend>Pick your flowers</legend></fieldset>
     <canvas aria-label="Flower painting canvas"></canvas>
     <div class="tools">
       <button id="scatter">Scatter a handful</button>
@@ -121,7 +125,7 @@ const FABRICS = {
 const $ = s => document.querySelector(s)
 const rand = (a, b) => a + Math.random() * (b - a)
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches
-let fabric = FABRICS.Peony
+let fabric
 
 const petalPath = (w, h) => `M0 0C${w * .35} ${h * .12} ${w * .75} ${h * .95} 0 ${h}C${-w * .75} ${h * .95} ${-w * .35} ${h * .12} 0 0Z`
 const petal = (x, y, angle, w, h, shade, delay) =>
@@ -212,20 +216,23 @@ $('#scatter').onclick = () => { for (let i = 0; i < 14; i++) setTimeout(() => bl
 $('#clear').onclick = () => { ctx.fillStyle = '#fffafc'; ctx.fillRect(0, 0, canvas.width, canvas.height) }
 $('#save').onclick = () => Object.assign(document.createElement('a'), { href: canvas.toDataURL('image/png'), download: 'painting-by-flora.png' }).click()
 
-for (const [name, f] of Object.entries(FABRICS)) {
-  const b = document.createElement('button')
-  b.innerHTML = `<i style="--c:${f.petals[1]}"></i>${name}`
-  b.setAttribute('aria-pressed', f === fabric)
-  b.onclick = () => {
-    fabric = f
-    const root = document.documentElement.style
-    root.setProperty('--wall', f.wall)
-    root.setProperty('--core', f.core)
-    f.petals.forEach((c, i) => root.setProperty(`--p${i + 1}`, c))
-    document.querySelectorAll('.swatches button').forEach(o => o.setAttribute('aria-pressed', o === b))
-  }
-  $('.swatches').append(b)
+function wear(name) {
+  fabric = FABRICS[name]
+  const root = document.documentElement.style
+  root.setProperty('--wall', fabric.wall)
+  root.setProperty('--core', fabric.core)
+  fabric.petals.forEach((c, i) => root.setProperty(`--p${i + 1}`, c))
+  document.querySelectorAll('.swatches button').forEach(b => b.setAttribute('aria-pressed', b.textContent === name))
 }
+
+for (const set of document.querySelectorAll('.swatches'))
+  for (const name in FABRICS) {
+    const b = document.createElement('button')
+    b.innerHTML = `<i style="--c:${FABRICS[name].petals[1]}"></i>${name}`
+    b.onclick = () => wear(name)
+    set.append(b)
+  }
+wear('Peony')
 
 sewGown()
 $('#flowers').innerHTML = flowerSVG(180, 54, 21, 0) + flowerSVG(222, 56, 19, .1) + flowerSVG(201, 42, 25, .05) + flowerSVG(324, 200, 27, 1.9)
